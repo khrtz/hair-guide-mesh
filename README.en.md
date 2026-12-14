@@ -1,22 +1,34 @@
 # Hair Guide Mesh
 
-[日本語](README.md) · [Add-on ZIP](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.2.0/hair-guide-mesh-0.2.0-blender.zip) · [Editable .blend](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.2.0/hair-workshop.blend) · [CI](https://github.com/khrtz/hair-guide-mesh/actions/workflows/ci.yml)
+[日本語](README.md) · [Add-on ZIP](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.3.0/hair-guide-mesh-0.3.0-blender.zip) · [Editable .blend](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.3.0/hair-workshop.blend) · [Moon portrait .blend](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.3.0/hair-moon.blend) · [CI](https://github.com/khrtz/hair-guide-mesh/actions/workflows/ci.yml)
 
-| Iris | Ember |
+| Iris · layered bob | Moon · silver portrait |
 | --- | --- |
-| ![Indigo and mint](docs/overview.png) | ![Copper and gold](docs/ember.png) |
+| ![Indigo bob](docs/overview.png) | ![Eye and fringe detail](docs/portrait.png) |
 
-Build stylized locks and ribbons along editable curves. The supplied layered bob has 72 guides, with separate sections for the nape, crown, fringe and flyaways. The images are EEVEE renders of the editable scene.
+Build stylized locks and ribbons along editable curves. The supplied layered bob has 87 guides, with separate sections for the nape, crown, fringe and flyaways. The images are EEVEE renders of the editable scene.
 
 | Three-quarter | Side | Back |
 | --- | --- | --- |
 | ![Three-quarter](docs/turn.png) | ![Side](docs/side.png) | ![Back](docs/back.png) |
 
+## Explore the model
+
+Open **hair-workshop.blend** for the front view, or **hair-moon.blend** for a close portrait of the same model in silver. Press `F12` to render either scene in EEVEE.
+
+- Expand **01 · Head & skin** and **02 · Eye** in the Outliner. Skin and irises use the `Pigment` vertex color attribute. Eyelids and lashes are curves. Moving the fringe changes its shadow on the face.
+- Under **Iris · Hair**, try lowering a **Cheek** tip toward the jaw. Check the exposed cheek and clearance at the outer corner of the eye in three-quarter view. **Temple** and **Wisp** form the inner layer and fine strands.
+- The uniform and ornaments are separate collections. Reposition the barrette manually after large changes to the fringe.
+
+| Moon | Ember |
+| --- | --- |
+| ![Silver bob](docs/moon.png) | ![Copper bob](docs/ember.png) |
+
 ## First edit
 
 1. Use **Preferences → Add-ons → Install from Disk** with the ZIP and enable it. Open **hair-workshop.blend**. Built and tested in Blender 5.1.2.
 2. Press `N` → **Hair Guides → Cel preview**. Click **Pick a lock**, then click a visible lock. Use `Tab` and `G` to move a control point. Return to Object Mode and click **Update Selected Guide**.
-3. Each guide stores root, middle and tip width, peak location, ridge, crest bias, depth and twist. Pick a guide, choose **Ember** or **Iris** and press **Apply palette** to change generated materials on the same hairstyle.
+3. Each guide stores root, middle and tip width, peak location, ridge, crest bias, depth and twist. Pick a guide, choose **Moon**, **Ember** or **Iris** and press **Apply palette** to change generated materials on the same hairstyle.
 4. **Create layered bob** places hair at the 3D Cursor. Fit the parent **Hair · Transform** to your head manually and check clearance in profile. **Place Root, Middle, Tip** draws a new curve on the view plane through the cursor.
 5. **Make Editable Mesh Copy** creates a standalone mesh. The sides have welded quad rings with per-loop UVs and polygon caps. Updating the source guide will show the original preview again.
 
@@ -34,6 +46,7 @@ hair-guide-mesh examples/guides.json hair.obj
 python -m pytest
 blender -b --factory-startup --python-exit-code 1 -P examples/blender_example.py -- build
 blender -b --factory-startup build/hair-workshop.blend --python-exit-code 1 -P examples/verify_hair.py
+blender -b --factory-startup build/hair-moon.blend --python-exit-code 1 -P examples/verify_hair.py
 ```
 
 [MIT License](LICENSE)

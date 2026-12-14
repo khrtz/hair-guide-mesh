@@ -96,12 +96,19 @@ def lacquer(index, palette="iris"):
             ("61223c", "c6494f", "ed6753", "ffc76a", "ffe1ad"),
             ("723243", "ea7959", "ffc777", "fff3af", "fff2c3"),
         ][index]
+    if palette == "moon":
+        dark, mid, lit, tip, flash = [
+            ("515675", "838ba9", "c8cfe3", "92accd", "d7deed"),
+            ("777f9d", "a3acc6", "dfe4f4", "b4c6e3", "f6fbff"),
+            ("828ba8", "b5bed4", "f2f5ff", "cee3f2", "ffffff"),
+            ("5881a9", "98c7e0", "d6f5ff", "bffffb", "ffffff"),
+        ][index]
     p = Paint(palette.title() + " · " + str(index), mid)
     p.mat["hgm_tone"] = index
     p.mat["hgm_palette"] = palette
     light = p.dot(-6, 2, (-0.52, -0.47, 0.73))
     pigment = p.ramp(
-        -4.6, 2, light, [(0, dark), (0.17, dark), (0.21, mid), (0.61, mid), (0.65, lit), (1, lit)]
+        -4.6, 2, light, [(0, dark), (0.065, dark), (0.15, mid), (0.51, mid), (0.76, lit), (1, lit)]
     )
     pos = p.node("SeparateXYZ", -10, -1)
     p.connect(pos.inputs[0], p.node("TexCoord", -11, -1).outputs["Object"])
@@ -114,7 +121,16 @@ def lacquer(index, palette="iris"):
     fade = p.math("MULTIPLY", -4, 0.45, below, fading)
     below.node.use_clamp = True
     fading.node.use_clamp = True
-    end = p.mix(-2.7, 1.8, fade, pigment, rgba(tip))
+    # A soft edge light and a fine comb pattern follow the cross-section UV.
+    wave = p.math("SINE", -7, 3, p.math("MULTIPLY", -8, 3, along.outputs["X"], 109))
+    streak = p.math("POWER", -6, 3, p.math("ABSOLUTE", -7, 4, wave), 5)
+    light_edge = p.dot(-6, 5, (0.85, 0.28, 0.44))
+    reverse = p.dot(-6, 6, (-0.86, 0.4, 0.34))
+    rim = p.math("MAXIMUM", -4, 5, light_edge, reverse)
+    glimmer = p.math("MULTIPLY", -3, 4, p.math("POWER", -3.5, 5, rim, 6), 0.63)
+    fine = p.math("MULTIPLY", -4, 3, streak, 0.005)
+    silk = p.mix(-2, 3, p.math("ADD", -3, 3, glimmer, fine), pigment, rgba(flash))
+    end = p.mix(-1, 1.8, fade, silk, rgba(tip))
     xx = p.math("MULTIPLY", -9, -1, x, x)
     arc = p.math("MULTIPLY", -8, -1, xx, 0.34)
     band = p.math("ADD", -7, -1, arc, z)
@@ -122,11 +138,16 @@ def lacquer(index, palette="iris"):
     height = p.math("ADD", -6, -1.2, band, variation)
     offset = p.math("SUBTRACT", -5, -1.2, height, 0.72 + 0.023 * index)
     distance = p.math("ABSOLUTE", -4, -1.2, offset)
-    threshold = p.math("MULTIPLY", -4, -2.35, light, 0.047)
+    threshold = p.math("MULTIPLY", -4, -2.35, light, 0.036)
     second = p.math("ABSOLUTE", -3, -2.2, p.math("ADD", -4, -3.45, offset, 0.061))
     flick = p.math("LESS_THAN", -2, -2, second, p.math("MULTIPLY", -3, -3.4, light, 0.009))
     shine = p.math("LESS_THAN", -2.6, -0.5, distance, threshold)
-    return p.finish(p.mix(-0.62, 1, p.math("MAXIMUM", -1.5, -1, shine, flick), end, rgba(flash)))
+    gleam = p.math(
+        "MULTIPLY", -1, -1, p.math("MAXIMUM", -1.7, -1, shine, flick), 0.16 if palette == "moon" else 0.38
+    )
+    p.ink.location.x = 510
+    next(n for n in p.tree.nodes if n.type == "OUTPUT_MATERIAL").location.x = 740
+    return p.finish(p.mix(0.58, 1, gleam, end, rgba(flash)))
 
 
 def outline(obj, ink, amount=0.008):
@@ -160,16 +181,16 @@ def bob(context, palette="iris"):
         cfg = curve.hgm_style
         cfg.shape = "clump"
         cfg.root, cfg.middle, cfg.tip = root * width, width, 0.002
-        cfg.samples, cfg.sides = 30, 12
+        cfg.samples, cfg.sides = 48, 16
         cfg.depth = depth
         cfg.peak = peak
         cfg.sweep = 0.33 if len(guides) % 2 else -0.22
-        cfg.ridge = 0.48
+        cfg.ridge = 0.34
         cfg.twist = roll
         obj, _ = update_preview(context, curve)
         obj.data.materials.append(colors[tone])
         if stroke:
-            outline(obj, ink, stroke)
+            outline(obj, ink, stroke * 0.64)
         for item in (curve, obj):
             group.objects.link(item)
             for layer in list(item.users_collection):
@@ -191,15 +212,16 @@ def bob(context, palette="iris"):
                 around(0.115, 1.12),
                 around(0.58, 0.99),
                 around(0.86, 0.63),
-                around(0.95, 0.11, a + d * 0.45),
-                around(0.86, -0.52, a + d),
-                around(0.71, -0.91 + 0.13 * cos(j * 1.9), a + 0.29 + d),
+                around(0.907, 0.11, a + d * 0.45),
+                around(0.843, -0.516, a + d),
+                around(0.759, -0.733 + 0.063 * cos(j * 1.9), a + 0.117 + d),
+                around(0.694, -0.951 + 0.112 * cos(j * 1.9), a + 0.24 + d),
             ],
-            0.46,
+            0.484,
             (cos(a), sin(a), 0),
             0 if j % 3 else 1,
-            0.50,
-            0.54,
+            0.45,
+            0.616,
             (-1) ** j * 12,
             0.48,
         )
@@ -228,7 +250,7 @@ def bob(context, palette="iris"):
     # A second broken perimeter with alternating lengths and inward and outward turns.
     for j in range(14):
         a = 1.24 + j * 0.292
-        end = -0.53 + 0.18 * cos(j * 2.6)
+        end = -0.60 + 0.152 * cos(j * 2.6)
 
         def fan(r, z, da):
             return (r * sin(a + da), -r * cos(a + da) + 0.10, z)
@@ -241,13 +263,14 @@ def bob(context, palette="iris"):
                 fan(0.88, 0.78, -0.11),
                 fan(1.013, 0.29, -0.04),
                 fan(1.022, -0.16, 0.04),
-                fan(1.07 + 0.085 * cos(j * 4), end, 0.27 + 0.10 * sin(j * 5)),
+                fan(1.041 + 0.026 * cos(j * 4), end + 0.108, 0.147 + 0.064 * sin(j * 5)),
+                fan(1.146 + 0.058 * cos(j * 4), end, 0.247 + 0.11 * sin(j * 5)),
             ],
             0.37 + 0.07 * sin(j),
             (cos(a), sin(a), 0),
             1 + j % 2,
-            0.29,
-            0.52,
+            0.31,
+            0.585,
             10 * sin(j),
             0.28,
         )
@@ -261,12 +284,12 @@ def bob(context, palette="iris"):
             "Lift",
             [
                 sweep(0.60, 1.01, -0.22),
-                sweep(0.93, 0.74, -0.12),
-                sweep(1.091, 0.22, 0.0),
-                sweep(1.048, -0.20, 0.12),
-                sweep(1.17, -0.36 - 0.20 * cos(j), 0.34),
+                sweep(0.932, 0.74, -0.12),
+                sweep(1.101, 0.22 + 0.1 * cos(j), 0.017),
+                sweep(1.123, -0.195, 0.127),
+                sweep(1.22, -0.406 - 0.15 * cos(j), 0.36),
             ],
-            0.058 + 0.033 * (j % 2),
+            0.043 + 0.028 * (j % 2),
             (cos(a), sin(a), 0),
             2,
             0.41,
@@ -279,6 +302,64 @@ def bob(context, palette="iris"):
             return [(side * x, y, z) for x, y, z in points]
 
         axis = (0.5, 0.86 * side, 0)
+        lock(
+            "Parting",
+            mirror(
+                [
+                    (0.01, -0.068, 1.156),
+                    (0.314, -0.383, 1.001),
+                    (0.587, -0.475, 0.745),
+                    (0.684, -0.466, 0.366),
+                    (0.733, -0.353, 0.025),
+                    (0.621, -0.469, -0.129),
+                ]
+            ),
+            0.497,
+            (0.71, 0.695 * side, 0),
+            0,
+            0.43,
+            0.521,
+            15 * side,
+        )
+        lock(
+            "Countercurve",
+            mirror(
+                [
+                    (0.11, 0.252, 1.153),
+                    (0.463, 0.465, 0.955),
+                    (0.761, 0.562, 0.514),
+                    (0.826, 0.604, -0.067),
+                    (0.776, 0.61, -0.672),
+                    (0.663, 0.55, -0.907),
+                    (0.514, 0.51, -0.966),
+                ]
+            ),
+            0.361,
+            (0.581, -0.814 * side, 0),
+            1,
+            0.313,
+            0.614,
+            19 * side,
+        )
+        lock(
+            "Kiss curl",
+            mirror(
+                [
+                    (0.51, -0.576, 0.636),
+                    (0.817, -0.549, 0.153),
+                    (0.833, -0.525, -0.371),
+                    (0.881, -0.546, -0.738),
+                    (0.749, -0.604, -1.019),
+                    (0.622, -0.568, -1.051),
+                ]
+            ),
+            0.039,
+            (0.81, 0.54 * side, 0),
+            2,
+            0.38,
+            0.561,
+            stroke=0.003,
+        )
         lock(
             "Outer flick",
             mirror(
@@ -341,26 +422,100 @@ def bob(context, palette="iris"):
                 [
                     (0.13, -0.12, 1.15),
                     (0.55, -0.55, 0.86),
-                    (0.74, -0.68, 0.39),
-                    (0.69, -0.69, -0.13),
-                    (0.62, -0.60, -0.58),
-                    (0.76, -0.52, -0.82),
+                    (0.736, -0.612, 0.416),
+                    (0.715, -0.636, -0.038),
+                    (0.605, -0.619, -0.284),
+                    (0.416, -0.581, -0.391),
                 ]
             ),
-            0.217,
+            0.269,
             (0.93, 0.35 * side, 0),
             2,
             0.41,
-            0.42,
+            0.632,
             -16 * side,
         )
         lock(
             "Wisp",
-            mirror([(0.63, -0.61, 0.48), (0.75, -0.74, 0.00), (0.61, -0.78, -0.41), (0.64, -0.76, -0.67)]),
+            mirror(
+                [
+                    (0.626, -0.64, 0.445),
+                    (0.678, -0.729, 0.044),
+                    (0.609, -0.712, -0.196),
+                    (0.493, -0.645, -0.315),
+                ]
+            ),
             0.031,
             tone=1,
             depth=0.5,
             stroke=0,
+        )
+        lock(
+            "Temple",
+            mirror(
+                [
+                    (0.61, -0.38, 0.75),
+                    (0.811, -0.45, 0.27),
+                    (0.76, -0.502, -0.131),
+                    (0.641, -0.513, -0.383),
+                    (0.46, -0.525, -0.462),
+                ]
+            ),
+            0.225,
+            (0.89, 0.44 * side, 0),
+            1,
+            0.40,
+            0.61,
+            11 * side,
+        )
+        lock(
+            "Tendril",
+            mirror(
+                [
+                    (0.623, -0.417, 0.438),
+                    (0.71, -0.448, -0.097),
+                    (0.618, -0.48, -0.422),
+                    (0.557, -0.465, -0.648),
+                    (0.603, -0.491, -0.847),
+                ]
+            ),
+            0.112,
+            (1, 0, 0),
+            2,
+            0.33,
+            0.48,
+            -10 * side,
+            stroke=0.004,
+        )
+        lock(
+            "Slip",
+            mirror(
+                [
+                    (0.572, -0.427, 0.73),
+                    (0.918, -0.42, 0.403),
+                    (0.994, -0.42, 0.24),
+                    (1.106, -0.386, 0.17),
+                    (1.273, -0.315, 0.221),
+                ]
+            ),
+            0.158,
+            (0.6, 0.345 * side, 0.7),
+            2,
+            0.4,
+            0.682,
+            -17 * side,
+        )
+        lock(
+            "Split end",
+            mirror(
+                [(0.835, -0.286, 0.609), (0.962, -0.409, 0.27), (1.117, -0.325, 0.092), (1.246, -0.33, 0.124)]
+            ),
+            0.071,
+            (0.6, 0.345 * side, 0.7),
+            1,
+            0.41,
+            0.66,
+            -20 * side,
         )
         lock(
             "Arc",
@@ -374,14 +529,14 @@ def bob(context, palette="iris"):
         )
     # Fringe: broad sections with a staggered eye line and off-center part.
     fringe = [
-        (-0.71, -0.56, 0.05, 0.38),
-        (-0.53, -0.39, 0.13, 0.38),
-        (-0.32, -0.31, 0.24, 0.36),
-        (-0.08, -0.198, 0.104, 0.365),
-        (0.18, 0.052, -0.098, 0.32),
-        (0.36, 0.44, 0.23, 0.31),
-        (0.53, 0.59, 0.175, 0.32),
-        (0.70, 0.62, 0.059, 0.30),
+        (-0.704, -0.556, 0.008, 0.39),
+        (-0.56, -0.481, 0.121, 0.35),
+        (-0.391, -0.366, 0.244, 0.349),
+        (-0.202, -0.085, 0.021, 0.417),
+        (0.045, 0.206, -0.045, 0.455),
+        (0.319, 0.406, 0.103, 0.382),
+        (0.512, 0.552, 0.205, 0.355),
+        (0.693, 0.61, 0.037, 0.30),
     ]
     for i, (x, tx, z, w) in enumerate(fringe):
         reach = abs(x)
@@ -393,20 +548,31 @@ def bob(context, palette="iris"):
                 (x * 0.51 + 0.06, -0.45, 1.075 - 0.11 * reach),
                 (x * 0.89 + 0.04, -0.761 + 0.39 * reach**2 - layer, 0.80),
                 (x, -0.865 + 0.37 * reach**2 - layer, 0.47),
-                (tx, -0.866 + 0.29 * abs(tx) ** 2 - layer, z),
+                (
+                    (x + tx) * 0.5 - (0.073 if i in {3, 4, 5} else 0.015),
+                    -0.846 + 0.365 * reach**2 - layer,
+                    0.217 + 0.59 * z,
+                ),
+                (tx, -0.765 + 0.315 * abs(tx) ** 2 - layer, z),
             ],
             w,
             (1, 0, 0),
             1 + i % 2,
             0.32,
-            0.57,
-            (-1) ** i * 12,
+            0.641,
+            (-1) ** i * 19,
             0.31,
             0.005,
         )
     lock(
         "Glaze",
-        [(0.028, -0.49, 1.02), (0.16, -0.812, 0.84), (0.23, -0.953, 0.54), (0.137, -0.966, 0.18)],
+        [
+            (0.034, -0.49, 1.02),
+            (-0.014, -0.833, 0.772),
+            (0.004, -0.989, 0.452),
+            (0.064, -0.949, 0.181),
+            (0.171, -0.838, -0.024),
+        ],
         0.036,
         tone=2,
         depth=0.30,
@@ -414,7 +580,13 @@ def bob(context, palette="iris"):
     )
     lock(
         "Split",
-        [(0.035, -0.59, 0.98), (-0.08, -0.90, 0.68), (-0.26, -0.94, 0.37), (-0.375, -0.90, 0.10)],
+        [
+            (0.035, -0.59, 0.98),
+            (-0.123, -0.876, 0.643),
+            (-0.212, -0.94, 0.323),
+            (-0.18, -0.912, 0.097),
+            (-0.036, -0.799, -0.069),
+        ],
         0.066,
         tone=2,
         depth=0.30,
@@ -439,6 +611,23 @@ def bob(context, palette="iris"):
         0.60,
         0.43,
         stroke=0,
+    )
+    lock(
+        "Overfall",
+        [
+            (0.031, -0.095, 1.178),
+            (-0.069, -0.514, 1.077),
+            (0.008, -0.853, 0.817),
+            (0.189, -0.966, 0.575),
+            (0.303, -0.912, 0.495),
+        ],
+        0.122,
+        (1, 0, 0),
+        2,
+        0.32,
+        0.545,
+        11,
+        stroke=0.003,
     )
     return guides
 

@@ -1,16 +1,27 @@
 # Hair Guide Mesh
 
-[English](README.en.md) · [Blender アドオン ZIP](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.2.0/hair-guide-mesh-0.2.0-blender.zip) · [編集用 .blend](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.2.0/hair-workshop.blend) · [CI](https://github.com/khrtz/hair-guide-mesh/actions/workflows/ci.yml)
+[English](README.en.md) · [Blender アドオン ZIP](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.3.0/hair-guide-mesh-0.3.0-blender.zip) · [編集用 .blend](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.3.0/hair-workshop.blend) · [銀髪のポートレート .blend](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.3.0/hair-moon.blend) · [CI](https://github.com/khrtz/hair-guide-mesh/actions/workflows/ci.yml)
 
-| Iris · 青紫からミント | Ember · 茜から金 |
+| Iris · 青紫のボブ | Moon · 銀髪のポートレート |
 | --- | --- |
-| ![正面の青いボブ](docs/overview.png) | ![同じガイドの暖色パレット](docs/ember.png) |
+| ![正面の青紫のボブ](docs/overview.png) | ![目元と銀髪](docs/portrait.png) |
 
-Blender でカーブを描き、セルルックの毛束を作るアドオンです。サンプルは頭頂、襟足、表面の流れ、顔に沿う房、ほつれ毛を **72本のガイド** に分けています。各ガイドから立体の房を生成し、毛先の色や光の帯をマテリアルで描いています。画像は同梱モデルを EEVEE でレンダリングしたものです。
+Blender でカーブを描き、セルルックの毛束を作るアドオンです。サンプルは頭頂、襟足、表面の流れ、顔に沿う房、ほつれ毛を **87本のガイド** に分けています。各ガイドから立体の房を生成し、毛先の色や光の帯をマテリアルで描いています。画像は同梱モデルを EEVEE でレンダリングしたものです。
 
 | 斜め | 横 | 後ろ |
 | --- | --- | --- |
 | ![斜め](docs/turn.png) | ![横](docs/side.png) | ![後ろ](docs/back.png) |
+
+## 作例の見どころ
+
+- **hair-workshop.blend** は髪型全体を見る正面の構図です。**hair-moon.blend** は同じモデルを銀髪にして、目元と前髪に寄った構図で開きます。どちらも `F12` でレンダリングできます。
+- **顔と目**　アウトライナーの「01 · Head & skin」と左右の「02 · Eye」を開いてください。頬や虹彩の色は頂点カラー `Pigment`、まぶたとまつ毛はカーブです。前髪を動かすと、EEVEEのライトが顔に落とす影も変化します。
+- **顔まわりの毛束**　「Iris · Hair」にある Cheek は頬に沿う太い房、Temple はその奥の房、Wisp は細い遊び毛です。まず Cheek の先端だけを顎側へ下げ、斜めから頬の見える面積と目尻の余白を確認します。
+- **衣装と装飾**　「03 · Observatory uniform」と「04 · Celestial ornaments」を別々に非表示にできます。髪飾りは独立したオブジェクトです。前髪を大きく変えたときは位置を調整してください。
+
+| Moon · 月白 | Ember · 茜 |
+| --- | --- |
+| ![月白の全景](docs/moon.png) | ![茜の全景](docs/ember.png) |
 
 ## 一房だけ変えてみる
 
@@ -18,7 +29,7 @@ Blender でカーブを描き、セルルックの毛束を作るアドオンで
 2. **hair-workshop.blend** を開き、3D画面で `N` → **Hair Guides → 仕上がりを見る**。アドオンなしで絵を確認するには `F12`。
 3. **房をクリックして選択** を押し、前髪をクリックします。`Tab` → 毛先の点を選択 → `G` → `X` → `0.04` → `Enter`。もう一度 `Tab` で戻り **Update Selected Guide**。目の上に残る空間を見比べます。
 4. 房ごとに **Root / Middle / Tip** で幅を、**太い位置** で最大幅の位置を、**稜線** と **偏り** で断面を調整できます。**Twist** で毛先の向きを変え、再生成します。
-5. ガイドを選んだまま **Palette** を Ember に変え、**配色を変更**。同じ親に属する生成済みの房をまとめて切り替えます。自分で割り当てた通常のマテリアルはそのままです。
+5. ガイドを選んだまま **Palette** を Moon または Ember に変え、**配色を変更**。同じ親に属する生成済みの房をまとめて切り替えます。自分で割り当てた通常のマテリアルはそのままです。
 
 ## 自分のキャラクターに合わせる
 
@@ -38,6 +49,7 @@ hair-guide-mesh examples/guides.json hair.obj
 python -m pytest
 blender -b --factory-startup --python-exit-code 1 -P examples/blender_example.py -- build
 blender -b --factory-startup build/hair-workshop.blend --python-exit-code 1 -P examples/verify_hair.py
+blender -b --factory-startup build/hair-moon.blend --python-exit-code 1 -P examples/verify_hair.py
 ```
 
 [MIT License](LICENSE)

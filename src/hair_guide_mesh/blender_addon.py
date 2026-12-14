@@ -19,7 +19,11 @@ class HGMSettings(PropertyGroup):
     sweep: FloatProperty(name="Crest bias / 偏り", default=0.0, min=-0.95, max=0.95)
     sides: IntProperty(name="Section / 断面", default=12, min=4, max=32)
     palette: EnumProperty(
-        items=(("iris", "Iris / 青紫", "Indigo and mint"), ("ember", "Ember / 茜", "Red and gold"))
+        items=(
+            ("iris", "Iris / 青紫", "Indigo and mint"),
+            ("ember", "Ember / 茜", "Red and gold"),
+            ("moon", "Moon / 月白", "Silver and ice blue"),
+        )
     )
     shape: EnumProperty(items=(("clump", "Clump", "Rounded mesh"), ("ribbon", "Ribbon", "Flat card")))
     root: FloatProperty(name="Root width", default=0.045, min=0.0001, unit="LENGTH")
