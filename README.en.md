@@ -1,6 +1,6 @@
 # Hair Guide Mesh
 
-[日本語](README.md) · [Add-on ZIP](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.4.0/hair-guide-mesh-0.4.0-blender.zip) · [Editable .blend](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.4.0/hair-workshop.blend) · [Moon portrait .blend](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.4.0/hair-moon.blend) · [CI](https://github.com/khrtz/hair-guide-mesh/actions/workflows/ci.yml)
+[日本語](README.md) · [Add-on ZIP](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.5.0/hair-guide-mesh-0.5.0-blender.zip) · [Editable .blend](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.5.0/hair-workshop.blend) · [Moon portrait .blend](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.5.0/hair-moon.blend) · [CI](https://github.com/khrtz/hair-guide-mesh/actions/workflows/ci.yml)
 
 | Iris · layered bob | Moon · silver portrait |
 | --- | --- |
@@ -12,11 +12,17 @@ Build stylized locks and ribbons along editable curves. The supplied layered bob
 | --- | --- | --- |
 | ![Three-quarter](docs/turn.png) | ![Side](docs/side.png) | ![Back](docs/back.png) |
 
+| Opposite cheek | Crown | Ear with hair hidden |
+| --- | --- | --- |
+| ![Long side](docs/reverse.png) | ![Whorl](docs/above.png) | ![Ear anatomy](docs/ear.png) |
+
+One side tucks behind the ear while the other sweeps below the jaw. Compare both three-quarter views as you adjust the exposed cheek. The star chart is a packed texture on the **Mantle** UV map.
+
 ## Explore the model
 
 Open **hair-workshop.blend** for the front view, or **hair-moon.blend** for a close portrait of the same model in silver. Press `F12` to render either scene in EEVEE.
 
-- **Head** is a single connected cage of 2,101 quads. The eyelids, ears, mouth and neck are continuous with the skin. The eyes use packed UV textures. Under Object Data Properties, try the **Smile** and **Blink** shape keys.
+- **Head** is a single connected cage of 2,165 quads. The eyelids, ears, mouth and neck are continuous with the skin. The eyes use packed UV textures. Under Object Data Properties, try the **Smile** and **Blink** shape keys.
 - Under **Iris · Hair**, try lowering a **Cheek** tip toward the jaw. Check the exposed cheek and clearance at the outer corner of the eye in three-quarter view. **Temple** and **Wisp** form the inner layer and fine strands.
 - Toggle **A · Foundation**, **B · Silhouette** and **C · Accents** under **Iris · Hair** to inspect each layer. The collar, shoulders and setting for the stone share one continuous mesh.
 

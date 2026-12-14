@@ -49,6 +49,33 @@ keys["Blink"].value = 0
 head.modifiers["Contour"].show_viewport = True
 ctx.view_layer.update()
 print("Cage and five subdivided expressions checked")
+
+
+def first_hit(start, direction):
+    hit, _, _, _, item, _ = ctx.scene.ray_cast(
+        ctx.evaluated_depsgraph_get(), Vector(start), Vector(direction)
+    )
+    assert hit, start
+    return item.original
+
+
+# Probe the saved composition before changing any of the guides.
+for dx in (-0.02, 0, 0.02):
+    for dy in (-0.02, 0, 0.02):
+        assert first_hit((dx, 0.1 + dy, 3), (0, 0, -1)).get("hgm_guide")
+    assert first_hit((dx, 3, -0.99), (0, -1, 0)).name == "Mantle"
+    assert first_hit((3, dx, -0.16), (-1, 0, 0)) == head
+for tag in ("L", "R"):
+    for group in ("Helix", "Antihelix", "Concha", "Floor"):
+        assert head.vertex_groups.get(f"Ear {tag} · {group}") is not None
+mantle = ctx.scene.objects["Mantle"].data
+uv = mantle.uv_layers["Mantle · Back seam"].uv
+assert bpy.data.images["Iris · Celestial embroidery"].packed_file
+assert sum(edge.use_seam for edge in mantle.edges) == 20
+for tri in mantle.loop_triangles:
+    a, b, c = (uv[i].vector for i in tri.loops)
+    assert abs((b - a).cross(c - a)) > 1e-9, tri.index
+print("Crown, collar, tucked side and packed mantle UV checked")
 for guide in curves:
     cfg = guide.hgm_style
     preview = guide["hgm_preview"]

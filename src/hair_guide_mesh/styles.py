@@ -143,7 +143,7 @@ def lacquer(index, palette="iris"):
     flick = p.math("LESS_THAN", -2, -2, second, p.math("MULTIPLY", -3, -3.4, light, 0.009))
     shine = p.math("LESS_THAN", -2.6, -0.5, distance, threshold)
     gleam = p.math(
-        "MULTIPLY", -1, -1, p.math("MAXIMUM", -1.7, -1, shine, flick), 0.16 if palette == "moon" else 0.38
+        "MULTIPLY", -1, -1, p.math("MAXIMUM", -1.7, -1, shine, flick), 0.14 if palette == "moon" else 0.31
     )
     p.ink.location.x = 510
     next(n for n in p.tree.nodes if n.type == "OUTPUT_MATERIAL").location.x = 740
@@ -158,6 +158,96 @@ def outline(obj, ink, amount=0.008):
     mod.use_flip_normals = True
     mod.material_offset = 1
     mod.use_rim = False
+
+
+def sculpt_flow(label, points):
+    """Gather the hair behind the ear on one side of the part."""
+    tucked = {
+        "Ribbon": [
+            (0.315, -0.311, 1.01),
+            (0.647, -0.484, 0.721),
+            (0.813, -0.384, 0.341),
+            (0.864, -0.124, 0.174),
+            (0.907, 0.143, -0.027),
+            (0.881, 0.24, -0.567),
+            (0.721, 0.058, -0.9),
+        ],
+        "Glass": [
+            (0.665, -0.469, 0.702),
+            (0.804, -0.413, 0.357),
+            (0.866, -0.192, 0.172),
+            (0.898, 0.092, 0.028),
+            (0.897, 0.263, -0.297),
+            (0.853, 0.269, -0.661),
+        ],
+        "Cheek": [
+            (0.091, -0.104, 1.155),
+            (0.55, -0.556, 0.894),
+            (0.694, -0.641, 0.426),
+            (0.686, -0.634, 0.026),
+            (0.614, -0.605, -0.218),
+            (0.462, -0.592, -0.349),
+        ],
+        "Temple": [
+            (0.61, -0.426, 0.75),
+            (0.724, -0.485, 0.406),
+            (0.736, -0.406, 0.113),
+            (0.723, -0.301, -0.084),
+            (0.658, -0.248, -0.313),
+            (0.581, -0.236, -0.461),
+        ],
+        "Tendril": [
+            (0.623, -0.408, 0.438),
+            (0.688, -0.411, -0.09),
+            (0.631, -0.389, -0.344),
+            (0.64, -0.328, -0.519),
+            (0.569, -0.34, -0.659),
+        ],
+        "Kiss curl": [
+            (0.51, -0.576, 0.636),
+            (0.786, -0.51, 0.298),
+            (0.877, -0.229, 0.148),
+            (0.928, 0.13, -0.061),
+            (0.923, 0.176, -0.511),
+            (0.826, 0.105, -0.754),
+        ],
+        "Outer flick": [
+            (0.24, 0, 1.15),
+            (0.74, -0.171, 0.86),
+            (0.984, -0.073, 0.292),
+            (0.978, 0.146, -0.132),
+            (0.946, 0.212, -0.523),
+            (0.771, 0.186, -0.757),
+        ],
+    }
+    if label in tucked and points[0][0] > 0:
+        return [
+            (
+                x,
+                y
+                + (
+                    0.24 * min(1, max(0, (0.42 - z) / 0.366))
+                    if label in {"Outer flick", "Kiss curl", "Glass", "Ribbon"}
+                    else 0
+                ),
+                z,
+            )
+            for x, y, z in tucked[label]
+        ]
+    result = []
+    for x, y, z in points:
+        if x > 0 and label in {"Crown", "Nape", "Lift", "Arc"} and y < 0.48:
+            weight = min(1, max(0, (0.641 - z) / 0.49)) * min(1, max(0, (0.514 - y) / 0.438))
+            y += 0.673 * weight
+            x -= 0.145 * weight * max(0, min(1, (y - 0.235) * 2.75))
+        if x > 0 and label == "Underlayer" and y < 0.45:
+            y += 0.123 * min(1, max(0, (0.6 - z) * 2))
+        if x < 0 and label in {"Ribbon", "Glass", "Kiss curl", "Tendril"}:
+            z += min(0, z + 0.16) * 0.087
+        if label == "Fringe" and z < 0.45:
+            x -= 0.048 * (1 - z / 0.45)
+        result.append((x, y, z))
+    return result
 
 
 def bob(context, palette="iris"):
@@ -176,6 +266,7 @@ def bob(context, palette="iris"):
     ):
         # Keep the silhouette in a few broad masses. Fine lifts and arcs
         # taper inside this envelope except for the part on the left.
+        points = sculpt_flow(label, points)
         curve = create_guide(context, points)
         curve.name = f"{len(guides) + 1:02d} · {label}"
         curve["hgm_across"] = axis
@@ -252,7 +343,8 @@ def bob(context, palette="iris"):
     # A second broken perimeter with alternating lengths and inward and outward turns.
     for j in range(14):
         a = 1.24 + j * 0.292
-        end = -0.748 + 0.14 * cos(j * 1.74)
+        end = -0.735 + 0.165 * cos(j * 1.74)
+        flow = sin(j * 1.44 + 0.33)
 
         def fan(r, z, da):
             return (r * sin(a + da), -r * cos(a + da) + 0.10, z)
@@ -260,13 +352,14 @@ def bob(context, palette="iris"):
         lock(
             "Crown",
             [
-                fan(0.05, 1.185, -0.19),
+                fan(-0.079, 1.121, -0.38),
+                fan(0.117, 1.181, -0.22),
                 fan(0.49, 1.10, -0.18),
                 fan(0.88, 0.78, -0.11),
-                fan(1.013, 0.29, -0.04),
-                fan(1.022, -0.16, 0.04),
-                fan(0.986 + 0.042 * cos(j * 4), end + 0.108, 0.147 + 0.064 * sin(j * 5)),
-                fan(0.888 + 0.101 * cos(j * 4), end, 0.247 + 0.11 * sin(j * 5)),
+                fan(1.013, 0.29, -0.04 + 0.082 * flow),
+                fan(1.022, -0.16, 0.04 + 0.118 * flow),
+                fan(0.986 + 0.042 * cos(j * 4), end + 0.108, 0.147 + 0.16 * flow),
+                fan(0.888 + 0.101 * cos(j * 4), end, 0.247 + 0.207 * flow),
             ],
             0.37 + 0.07 * sin(j),
             (cos(a), sin(a), 0),
@@ -526,7 +619,7 @@ def bob(context, palette="iris"):
         )
         lock(
             "Arc",
-            mirror([(0.46, -0.19, 1.06), (0.90, -0.24, 0.72), (1.105, -0.27, 0.25), (1.06, -0.36, -0.15)]),
+            mirror([(0.46, -0.19, 1.06), (0.90, -0.24, 0.72), (1.105, -0.27, 0.25), (1.042, -0.274, -0.083)]),
             0.022,
             axis,
             2,
@@ -537,11 +630,11 @@ def bob(context, palette="iris"):
     # Fringe: broad sections with a staggered eye line and off-center part.
     fringe = [
         (-0.704, -0.556, 0.008, 0.39),
-        (-0.56, -0.481, 0.121, 0.35),
-        (-0.391, -0.366, 0.244, 0.349),
-        (-0.213, -0.064, 0.038, 0.403),
-        (0.006, 0.231, -0.015, 0.48),
-        (0.283, 0.462, 0.051, 0.419),
+        (-0.554, -0.496, 0.187, 0.37),
+        (-0.367, -0.439, 0.29, 0.358),
+        (-0.191, -0.079, 0.012, 0.404),
+        (0.007, 0.237, -0.044, 0.493),
+        (0.306, 0.522, 0.147, 0.377),
         (0.469, 0.538, 0.186, 0.315),
         (0.693, 0.61, 0.037, 0.30),
     ]
@@ -578,7 +671,7 @@ def bob(context, palette="iris"):
             (-0.014, -0.833, 0.772),
             (0.004, -0.989, 0.452),
             (0.064, -0.949, 0.181),
-            (0.171, -0.838, -0.024),
+            (0.116, -0.838, 0.038),
         ],
         0.036,
         tone=2,
@@ -592,7 +685,7 @@ def bob(context, palette="iris"):
             (-0.123, -0.876, 0.643),
             (-0.212, -0.94, 0.323),
             (-0.18, -0.912, 0.097),
-            (-0.023, -0.804, -0.035),
+            (-0.056, -0.784, -0.036),
         ],
         0.066,
         tone=2,

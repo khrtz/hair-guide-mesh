@@ -43,7 +43,7 @@ def bell(x, z, w, h):
 
 def relief(x, z):
     return (
-        -0.09 * bell(x, z + 0.295, 0.078, 0.076)
+        -0.076 * bell(x, z + 0.297, 0.068, 0.073)
         - 0.044 * bell(x, z + 0.204, 0.066, 0.16)
         - 0.012 * bell(x, z + 0.488, 0.183, 0.085)
         + 0.026 * bell(abs(x) - 0.34, z + 0.092, 0.21, 0.115)
@@ -87,7 +87,7 @@ def cornea(x, z):
 
 def eye_point(t, upper):
     f = max(0, sin(pi * t))
-    z = -0.116 + 0.061 * t + (0.075 * f**0.82 if upper else -0.097 * f**0.89)
+    z = -0.121 + 0.059 * t + (0.074 * f**0.75 if upper else -0.09 * f**0.91)
     return 0.128 + 0.424 * t, z
 
 
@@ -165,7 +165,7 @@ def socket(mesh, border, side):
             x, z = eye_point(t, upper)
             stretch = 2 * t - 1
             x += stretch * (0.41 + 0.59 * t) * [0.052, 0.034, 0.021, 0.003, 0.006, 0.032][layer]
-            margin = (0.016 + 0.043 * t) * part**0.48 if upper else 0.006 * part**0.5
+            margin = (0.009 + 0.056 * t) * part**0.48 if upper else (0.0018 + 0.006 * t) * part**0.63
             z += (1 if upper else -1) * (
                 [0.065, 0.031, 0, 0, 0.002, 0.038][layer] * part**0.54 + (margin if layer <= 2 else 0)
             )
@@ -231,7 +231,7 @@ def lips(mesh, border):
             top = k > 14
             z = (
                 -0.494
-                + 0.012 * u * u
+                + 0.008 * u * u
                 + height * f**0.72 * (0.79 + 0.19 * sin(abs(u) * pi * 2) if top else -1)
             )
             y = sheet(x, z) - forward * (0.45 + 0.55 * f)
@@ -249,23 +249,61 @@ def lips(mesh, border):
 
 
 def ear(mesh, border, side):
+    # A hand-shaped side profile, from tragus around the lobe to the helix.
+    # The four patches follow the same 16 boundary edges into the cranium.
+    tag = "L" if side > 0 else "R"
+    rim = [
+        (-0.104, 0.004),
+        (-0.095, -0.052),
+        (-0.071, -0.103),
+        (-0.039, -0.144),
+        (0.002, -0.164),
+        (0.042, -0.15),
+        (0.075, -0.101),
+        (0.103, -0.035),
+        (0.119, 0.029),
+        (0.115, 0.086),
+        (0.097, 0.125),
+        (0.064, 0.158),
+        (0.014, 0.164),
+        (-0.035, 0.151),
+        (-0.078, 0.113),
+        (-0.101, 0.058),
+    ]
     outer = border
-    for width, height, x in [
-        (0.099, 0.148, 0.727),
-        (0.091, 0.142, 0.779),
-        (0.07, 0.123, 0.797),
-        (0.059, 0.105, 0.747),
-        (0.028, 0.077, 0.729),
+    for title, scale, projection in [
+        ("Root", 0.90, 0.717),
+        ("Helix", 1.0, 0.785),
+        ("Crest", 0.88, 0.817),
+        ("Scapha", 0.745, 0.765),
+        ("Antihelix", 0.59, 0.787),
+        ("Concha", 0.43, 0.738),
+        ("Bowl", 0.235, 0.716),
     ]:
         ring = []
-        for k in range(16):
-            a = pi * k / 8
-            y = -0.003 - width * cos(a) - 0.006 * sin(a)
-            z = -0.143 - height * sin(a)
-            ring.append(mesh.point((side * (x - 0.033 * sin(a) - 0.029 * cos(a)), y, z)))
+        for k, (y, z) in enumerate(rim):
+            front = exp(-(((k - 1) / 1.3) ** 2))
+            lobe = exp(-(((k - 4) / 1.5) ** 2))
+            u = y * scale + 0.018
+            v = z * scale - 0.141
+            x = projection + z * 0.095 + y * 0.102
+            if title in {"Scapha", "Antihelix", "Concha"}:
+                u += front * 0.033
+                x += front * 0.038 + lobe * 0.021
+            if title in {"Bowl", "Concha"}:
+                u -= 0.014 if title == "Bowl" else 0.008
+                v -= 0.016 if title == "Bowl" else 0.008
+            if title == "Antihelix":
+                u -= 0.022 * exp(-(((k - 10) / 2.25) ** 2))
+            if title == "Crest":
+                x -= front * 0.035
+            ring.append(mesh.point((side * x, u, v)))
         mesh.bridge(outer, ring)
+        mesh.groups[f"Ear {tag} · {title}"] = ring
         outer = ring
+    start = len(mesh.points)
     mesh.cap(outer[2:] + outer[:2])
+    mesh.groups[f"Ear {tag} · Floor"] = list(range(start, len(mesh.points)))
 
 
 def build():

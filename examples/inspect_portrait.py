@@ -24,6 +24,12 @@ def render(name, angle, scale=2.26, z=0.015):
     bpy.ops.render.render(write_still=True)
 
 
+camera.data.ortho_scale = 2.85
+camera.location = (0, 0, 8)
+camera.rotation_euler = (0, 0, 0)
+scene.render.filepath = str(root / "above.png")
+bpy.ops.render.render(write_still=True)
+render("reverse", -0.67, 3.36, -0.252)
 keys = head.data.shape_keys.key_blocks
 for name in ("Smile", "Blink"):
     keys[name].value = 1
@@ -31,6 +37,7 @@ for name in ("Smile", "Blink"):
     keys[name].value = 0
 bpy.data.collections["Iris · Hair"].hide_render = True
 render("face", 0.32, 1.93, -0.066)
+render("ear", 1.19, 1.82, -0.13)
 for item in scene.objects:
     if item != head and item.type in {"CURVE", "MESH"}:
         item.hide_render = True

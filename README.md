@@ -1,6 +1,6 @@
 # Hair Guide Mesh
 
-[English](README.en.md) · [Blender アドオン ZIP](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.4.0/hair-guide-mesh-0.4.0-blender.zip) · [編集用 .blend](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.4.0/hair-workshop.blend) · [銀髪のポートレート .blend](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.4.0/hair-moon.blend) · [CI](https://github.com/khrtz/hair-guide-mesh/actions/workflows/ci.yml)
+[English](README.en.md) · [Blender アドオン ZIP](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.5.0/hair-guide-mesh-0.5.0-blender.zip) · [編集用 .blend](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.5.0/hair-workshop.blend) · [銀髪のポートレート .blend](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.5.0/hair-moon.blend) · [CI](https://github.com/khrtz/hair-guide-mesh/actions/workflows/ci.yml)
 
 | Iris · 青紫のボブ | Moon · 銀髪のポートレート |
 | --- | --- |
@@ -12,10 +12,16 @@ Blender でカーブを描き、セルルックの毛束を作るアドオンで
 | --- | --- | --- |
 | ![斜め](docs/turn.png) | ![横](docs/side.png) | ![後ろ](docs/back.png) |
 
+| 反対側の頬 | つむじ | 髪を隠した耳 |
+| --- | --- | --- |
+| ![頬を覆う房](docs/reverse.png) | ![頭頂で重なる房](docs/above.png) | ![耳輪と耳のくぼみ](docs/ear.png) |
+
+片側を耳にかけ、逆側は顎の下まで流しています。左右の斜めから見比べて、頬をどこまで見せるかを決めてください。衣装の星図は **Mantle** の UV に沿って描いた同梱テクスチャです。
+
 ## 作例の見どころ
 
 - **hair-workshop.blend** は髪型全体を見る正面の構図です。**hair-moon.blend** は同じモデルを銀髪にして、目元と前髪に寄った構図で開きます。どちらも `F12` でレンダリングできます。
-- **顔と目**　Head は頭頂から耳、まぶた、唇、顎下、首までつながった2,101枚の四角面です。頬の色は頂点カラー、瞳は同梱UVテクスチャです。Head → オブジェクトデータプロパティ → シェイプキーで Smile と Blink を動かせます。
+- **顔と目**　Head は頭頂から耳、まぶた、唇、顎下、首までつながった2,165枚の四角面です。頬の色は頂点カラー、瞳は同梱UVテクスチャです。Head → オブジェクトデータプロパティ → シェイプキーで Smile と Blink を動かせます。
 - **顔まわりの毛束**　「Iris · Hair」にある Cheek は頬に沿う太い房、Temple はその奥の房、Wisp は細い遊び毛です。まず Cheek の先端だけを顎側へ下げ、斜めから頬の見える面積と目尻の余白を確認します。
 - **髪と服**　Iris · Hair 直下の A、B、C で内側、外形、遊び毛を分けて表示できます。衣装は襟と肩、石座がつながるメッシュです。
 

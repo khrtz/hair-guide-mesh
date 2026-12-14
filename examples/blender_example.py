@@ -2,7 +2,7 @@
 
 import sys
 from functools import lru_cache
-from math import atan2, cos, exp, pi, sin, sqrt
+from math import cos, pi, sin
 from pathlib import Path
 
 import bpy
@@ -12,6 +12,7 @@ from mathutils import Vector
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "src"))
 sys.path.insert(0, str(HERE))
+from embroidery import lay_pattern  # noqa: E402
 from head_cage import Cage, bell, cornea, eye_point, perimeter, sheet  # noqa: E402
 from head_cage import build as build_cage  # noqa: E402
 
@@ -92,7 +93,7 @@ def tint(base, code, f):
 def complexion(x, z):
     a = abs(x)
     base = tint(color("fff0df"), "ffcbb8", 0.09 + 0.17 * a + 0.15 * abs(z))
-    base = tint(base, "ff7c88", 0.31 * bell(a - 0.436, z + 0.260, 0.157, 0.075))
+    base = tint(base, "ff7c88", 0.39 * bell(a - 0.436, z + 0.260, 0.157, 0.075))
     base = tint(base, "ff8a92", 0.34 * bell(x, z + 0.323, 0.078, 0.039))
     base = tint(base, "d45365", 0.40 * bell(x, z + 0.494, 0.129, 0.041))
     base = tint(base, "ffa1a7", 0.34 * bell(a - 0.37, z + 0.16, 0.208, 0.060))
@@ -117,9 +118,21 @@ def head():
         if abs(x) > 0.68 and z < 0:
             tone = tint(tone, "f79187", 0.45)
         if y < -0.69:
-            tone = tint(tone, "d57469", 0.55 * bell(x - 0.009, z + 0.323, 0.037, 0.02))
-            tone = tint(tone, "ffffff", 0.51 * bell(x + 0.01, z + 0.273, 0.036, 0.028))
+            tone = tint(tone, "d57469", 0.48 * bell(x - 0.009, z + 0.323, 0.037, 0.02))
+            tone = tint(tone, "ffffff", 0.62 * bell(x + 0.01, z + 0.273, 0.036, 0.028))
         colors.append(tone)
+    for group, code in (
+        ("Scapha", "ed9385"),
+        ("Antihelix", "ffd5b8"),
+        ("Concha", "eb8d82"),
+        ("Bowl", "ca5d65"),
+        ("Floor", "ae4956"),
+    ):
+        for tag in ("L", "R"):
+            for index in cage.groups[f"Ear {tag} · {group}"]:
+                _, y, z = cage.points[index]
+                strength = 1 if group in {"Floor", "Bowl"} else min(1, max(0.09, (z + 0.273) * 9.5))
+                colors[index] = tint(colors[index], code, strength)
     for k in cage.groups["Lip · 3"]:
         colors[k] = color("f8a79b")
     face = paint(surface("Head", cage.points, cage.faces, skin), colors)
@@ -144,49 +157,69 @@ def head():
     return face
 
 
+def iris_atlas(side):
+    """Paint both corneas in eye space. Highlights share a world-space key."""
+    w, h = 768, 448
+    u, v = np.meshgrid((np.arange(w) + 0.5) / w, (np.arange(h) + 0.5) / h)
+    x = 0.099 + 0.494 * u
+    z = -0.223 + 0.281 * v
+    t = np.clip((x - 0.128) / 0.424, 0, 1)
+    f = np.sin(np.pi * t)
+    mid = -0.121 + 0.059 * t
+    top = mid + 0.074 * f**0.75
+    bottom = mid - 0.09 * f**0.91
+    height = (top - z) / np.maximum(top - bottom, 0.001)
+    a = (x - 0.322) / 0.107
+    b = (z + 0.094) / 0.120
+    r = np.hypot(a, b)
+    phi = np.arctan2(b, a)
+
+    def smooth(value):
+        value = np.clip(value, 0, 1)
+        return value * value * (3 - 2 * value)
+
+    def mix(base, col, amt):
+        target = color(col) if isinstance(col, str) else col
+        return base + (target - base) * np.clip(amt, 0, 1)[..., None]
+
+    def oval(dx, dz, rx, rz):
+        return ((a - side * dx) / rx) ** 2 + ((b - dz) / rz) ** 2
+
+    def dab(dx, dz, rx, rz):
+        return smooth((1 - oval(dx, dz, rx, rz)) * 8)
+
+    sclera = mix(color("fffcf6"), "edb0b1", abs((x - 0.337) * 4.76) ** 3)
+    sclera = mix(sclera, "887290", 0.67 * smooth((0.25 - height) * 35))
+    spokes = (
+        0.45 + 0.23 * np.cos(44 * phi + 2 * r) + 0.19 * np.cos(71 * phi - 7 * r) + 0.13 * np.sin(123 * phi)
+    )
+    iris = mix(color("271736"), "30478a", smooth((0.535 - b) * 1.75))
+    iris = mix(iris, "00cfc5", smooth((0.218 - b) * 1.47))
+    iris = mix(iris, "9effe2", np.exp(-(((r - 0.698) / 0.144) ** 2)) * spokes * smooth(0.68 - b))
+    iris = mix(iris, "fdffa9", np.exp(-oval(0.014, -0.71, 0.72, 0.171)) * (0.47 + 0.65 * spokes))
+    iris = mix(iris, "227492", smooth((r - 0.741) * 11) * 0.72)
+    iris = mix(iris, "1d1736", smooth((r - 0.821) * 9))
+    pupil = np.hypot(a / 0.298, (b - 0.045) / 0.526)
+    iris = mix(iris, "baefdf", np.exp(-(((pupil - 1.085) / 0.081) ** 2)) * smooth(0.32 - b))
+    iris = mix(iris, "1e112e", smooth((1.06 - pupil) * 8))
+    iris = mix(iris, "7954ca", np.exp(-oval(0, -0.309, 0.26, 0.185)) * 0.62)
+    iris = mix(iris, "221632", smooth((0.24 - height) * 14) * 0.70)
+    iris = mix(iris, "9d90e1", dab(0.27, 0.335, 0.29, 0.063) * 0.85)
+    iris = mix(iris, "b6efff", np.exp(-oval(-0.5, 0.155, 0.33, 0.29)) * 0.33)
+    iris = mix(iris, "ffffff", dab(-0.482, 0.155, 0.18, 0.135) + dab(-0.279, 0.011, 0.055, 0.043))
+    star = np.sqrt(abs((a - side * 0.483) / 0.179)) + np.sqrt(abs((b + 0.354) / 0.244))
+    iris = mix(iris, "ffffde", smooth((1.1 - star) * 8) + dab(0.48, -0.355, 0.061, 0.055))
+    iris = mix(iris, "fff5b1", dab(-0.36, -0.545, 0.102, 0.034) + dab(0.661, -0.267, 0.057, 0.047))
+    rgb = mix(sclera, iris, smooth((1 - r) * 54))
+    img = bpy.data.images.new("Lagoon " + str(side), width=w, height=h, alpha=False)
+    img.colorspace_settings.name = "Non-Color"
+    img.pixels.foreach_set(np.dstack((rgb, np.ones((h, w)))).astype("f").ravel())
+    img.pack()
+    return img
+
+
 def eye(s, face):
     section("02 · Eye " + ("L" if s > 0 else "R"))
-    cx, cz = 0.327, -0.089
-    rx, rz = 0.106, 0.123
-
-    def iris(x, z, v):
-        u, h = (x - cx) / rx, (z - cz) / rz
-        r = sqrt(u * u + h * h)
-        a = atan2(h, u)
-        caustics = 0.50 + 0.24 * cos(29 * a + r * 3) + 0.17 * cos(47 * a - r * 6) + 0.09 * sin(71 * a)
-        base = tint(color("211737"), "37518e", 0.86 - 1.22 * h)
-        base = tint(base, "00dfd9", 0.49 - 0.80 * h)
-        base = tint(base, "e6ffb1", bell(u, h + 0.72, 0.65, 0.24) * (0.64 + 0.33 * caustics))
-        base = tint(base, "d9fffe", (0.26 - 0.23 * h) * caustics * exp(-(((r - 0.70) / 0.19) ** 2)))
-        base = tint(base, "433775", 0.65 * exp(-(((r - 0.81) / 0.074) ** 2)))
-        base = tint(base, "21162f", (r - 0.82) * 10)
-        pupil = sqrt((u / 0.32) ** 2 + ((h - 0.048) / 0.56) ** 2)
-        base = tint(base, "9efaea", 0.82 * exp(-(((pupil - 1.07) / 0.12) ** 2)) * max(0, -h + 0.13))
-        base = tint(base, "201437", (1.04 - pupil) * 13)
-        base = tint(base, "9f65eb", 0.55 * bell(u, h + 0.24, 0.27, 0.18))
-        return tint(base, "1c1432", 0.78 * max(0, min(1, (0.28 - v) * 6)))
-
-    def paint_eye(x, z):
-        t = min(1, max(0, (x - 0.128) / 0.424))
-        high, low = eye_point(t, True)[1], eye_point(t, False)[1]
-        v = (high - z) / max(high - low, 0.001)
-        r = ((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2
-        if r > 1:
-            base = tint(color("fffdf8"), "f4b5b4", abs((x - 0.337) * 4.57) ** 3)
-            return tint(base, "8a7095", 0.61 * max(0, min(1, (0.28 - v) * 22)))
-        base = iris(x, z, v)
-        for dx, dz, w, h, code in [
-            (-0.057, -0.066, 0.024, 0.018, "ffffff"),
-            (-0.026, -0.082, 0.007, 0.007, "ffffff"),
-            (0.051, -0.131, 0.013, 0.016, "faffff"),
-            (-0.037, -0.156, 0.012, 0.006, "fff8b7"),
-            (0.024, -0.049, 0.024, 0.006, "9495ec"),
-        ]:
-            d = ((x - cx - s * dx) / w) ** 2 + ((z - dz) / h) ** 2
-            if d < 1.36:
-                return tint(base, code, (1.36 - d) * 1.72)
-        return base
-
     # A single UV patch behind the eyelids with a packed procedural texture.
     rows = []
     for z in np.linspace(-0.223, 0.058, 15):
@@ -200,16 +233,7 @@ def eye(s, face):
         rows.append(row)
     tex = Paint("Lagoon", "21cfd1")
     node = tex.node("TexImage", -1, 0)
-    image = bpy.data.images.new("Lagoon " + str(s), width=320, height=192, alpha=False)
-    rgb = [
-        paint_eye(0.099 + 0.494 * (u + 0.5) / 320, -0.223 + 0.281 * (v + 0.5) / 192)
-        for v in range(192)
-        for u in range(320)
-    ]
-    image.colorspace_settings.name = "Non-Color"
-    image.pixels.foreach_set(np.column_stack((rgb, np.ones(len(rgb)))).astype("f").ravel())
-    image.pack()
-    node.image = image
+    node.image = iris_atlas(s)
     node.extension = "EXTEND"
     globe = grid("Iris · tidal glass", rows, tex.finish(node.outputs[0]))
     if s < 0:
@@ -261,7 +285,7 @@ def eye(s, face):
         row = []
         for t in np.linspace(0, 1, 18):
             x = s * (0.151 + 0.392 * t)
-            z = 0.118 + 0.026 * sin(pi * t) - 0.019 * t + d * 0.011 * (0.09 + sin(pi * t) ** 0.67)
+            z = 0.116 + 0.035 * sin(pi * t) - 0.029 * t + d * 0.012 * (0.09 + sin(pi * t) ** 0.67)
             row.append((x, sheet(x, z) - 0.012, z))
         rows.append(row)
     brow = grid("Brow", rows, flat("57324b"))
@@ -293,7 +317,7 @@ def outfit():
         (-1.532, 1.174, 0.476, 0.021, -0.048),
         (-1.443, 1.111, 0.446, 0.013, -0.053),
         (-1.373, 1.012, 0.421, 0.009, -0.044),
-        (-1.325, 0.882, 0.397, 0.008, -0.054),
+        (-1.311, 0.877, 0.397, 0.008, -0.054),
         (-1.269, 0.627, 0.377, 0.004, -0.059),
         (-1.22, 0.436, 0.345, 0, -0.06),
         (-1.17, 0.336, 0.313, 0, -0.053),
@@ -316,9 +340,9 @@ def outfit():
         0.239,
         0.266,
         0.281,
-        0.492,
-        0.538,
-        0.568,
+        0.524,
+        0.559,
+        0.577,
         0.598,
         0.72,
         1.026,
@@ -352,6 +376,7 @@ def outfit():
             ridge = (0.018 if f in (4, 5, 9, 10, 14, 15) else 0) * min(1, (20 - j) * 0.21)
             z += dip * max(0, cos(a)) ** 4 + 0.029 * roll * sin(a) ** 4
             y = 0.07 - (d + ridge) * cos(a) - full * bell(a - 0.448, 0, 0.39, 1)
+            y += 0.044 * max(0, -cos(a)) ** 3 * min(1, j / 14)
             x = (w + ridge) * sin(a) * (-1 if i < 0 else 1)
             ids[i, j] = shell.point((x, y, z))
         return ids[i, j]
@@ -386,6 +411,8 @@ def outfit():
             shell.quad((vertex(i, j), vertex(i + 1, j), vertex(i + 1, j + 1), vertex(i, j + 1)), slot)
 
     outer = [vertex(i, j) for i, j in perimeter(-2, 2, 6)]
+    border = outer
+    first = len(shell.points)
     for w, h, d, slot in [
         (0.151, 0.143, 0.002, 2),
         (0.126, 0.141, 0.01, 2),
@@ -409,6 +436,7 @@ def outfit():
         coat.data.materials.append(mat)
     for poly, index in zip(coat.data.polygons, shell.material, strict=True):
         poly.material_index = index
+    lay_pattern(coat, ids, border, range(first, len(shell.points)), (ivory, cloth, seam))
     coat.modifiers.new("Tailoring", "SUBSURF").levels = 2
     hem = coat.modifiers.new("Turned edges", "SOLIDIFY")
     hem.thickness = 0.009

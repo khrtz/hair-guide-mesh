@@ -5,7 +5,7 @@ __all__ = ["Guide", "HairMesh", "build_mesh", "write_obj"]
 bl_info = {
     "name": "Hair Guide Mesh",
     "author": "khrtz",
-    "version": (0, 4, 0),
+    "version": (0, 5, 0),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar > Hair Guides",
     "category": "Mesh",
