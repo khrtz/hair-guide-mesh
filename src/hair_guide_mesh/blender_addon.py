@@ -14,6 +14,13 @@ from .mesh import Guide, build_mesh
 
 
 class HGMSettings(PropertyGroup):
+    ridge: FloatProperty(name="Ridge / 稜線", default=0.38, min=0, max=1)
+    peak: FloatProperty(name="Fullest point / 太い位置", default=0.44, min=0.08, max=0.92)
+    sweep: FloatProperty(name="Crest bias / 偏り", default=0.0, min=-0.95, max=0.95)
+    sides: IntProperty(name="Section / 断面", default=12, min=4, max=32)
+    palette: EnumProperty(
+        items=(("iris", "Iris / 青紫", "Indigo and mint"), ("ember", "Ember / 茜", "Red and gold"))
+    )
     shape: EnumProperty(items=(("clump", "Clump", "Rounded mesh"), ("ribbon", "Ribbon", "Flat card")))
     root: FloatProperty(name="Root width", default=0.045, min=0.0001, unit="LENGTH")
     middle: FloatProperty(name="Middle width", default=0.08, min=0.0001, unit="LENGTH")
@@ -21,6 +28,15 @@ class HGMSettings(PropertyGroup):
     depth: FloatProperty(name="Depth / width", default=0.35, min=0.03, max=1)
     twist: FloatProperty(name="Twist at tip (°)", default=0, soft_min=-180, soft_max=180)
     samples: IntProperty(name="Length subdivisions", default=24, min=8, max=160)
+
+
+FIELDS = ("shape", "root", "middle", "tip", "depth", "twist", "samples", "sides", "peak", "ridge", "sweep")
+
+
+def settings_for(context, curve):
+    if curve and curve.type == "CURVE" and curve.get("hgm_local"):
+        return curve.hgm_style
+    return context.scene.hgm_settings
 
 
 def create_guide(context, points):
@@ -34,6 +50,9 @@ def create_guide(context, points):
         point.handle_left_type = point.handle_right_type = "AUTO"
     obj = bpy.data.objects.new("Hair Guide", curve)
     context.collection.objects.link(obj)
+    obj["hgm_local"] = True
+    for name in FIELDS:
+        setattr(obj.hgm_style, name, getattr(context.scene.hgm_settings, name))
     for selected in context.selected_objects:
         selected.select_set(False)
     obj.select_set(True)
@@ -73,7 +92,7 @@ def update_preview(context, curve):
     finally:
         evaluated.to_mesh_clear()
 
-    settings = context.scene.hgm_settings
+    settings = settings_for(context, curve)
     result = build_mesh(
         Guide(
             points,
@@ -82,16 +101,50 @@ def update_preview(context, curve):
             samples=settings.samples,
             shape=settings.shape,
             twist_degrees=settings.twist,
+            up=tuple(curve.get("hgm_across", (1, 0, 0))),
+            sides=settings.sides,
+            peak=settings.peak,
+            sweep=settings.sweep,
+            ridge=settings.ridge,
         )
     )
     mesh = bpy.data.meshes.new(f"{curve.name} Mesh")
-    mesh.from_pydata(result.positions.tolist(), [], result.triangles.tolist())
+    if settings.shape == "clump":
+        # One shared vertex per ring corner. UV seam lives on loops, never in the editable topology.
+        n = settings.sides
+        rows = settings.samples
+        rings = result.positions[: rows * (n + 1)].reshape(rows, n + 1, 3)[:, :n]
+        faces = []
+        texels = []
+        for i in range(rows - 1):
+            for j in range(n):
+                a = i * n + j
+                b = i * n + (j + 1) % n
+                faces.append((a, b, b + n, a + n))
+                texels.extend(
+                    (
+                        (j / n, i / (rows - 1)),
+                        ((j + 1) / n, i / (rows - 1)),
+                        ((j + 1) / n, (i + 1) / (rows - 1)),
+                        (j / n, (i + 1) / (rows - 1)),
+                    )
+                )
+        faces.extend((tuple(reversed(range(n))), tuple(range((rows - 1) * n, rows * n))))
+        cap = result.uv[-n:]
+        texels.extend(cap[::-1])
+        texels.extend(cap)
+        mesh.from_pydata(rings.reshape(-1, 3).tolist(), [], faces)
+        for poly in mesh.polygons:
+            poly.use_smooth = poly.index < len(faces) - 2
+    else:
+        faces = [(i, i + 1, i + 3, i + 2) for i in range(0, len(result.positions) - 2, 2)]
+        mesh.from_pydata(result.positions.tolist(), [], faces)
+        texels = [result.uv[k] for face in faces for k in face]
+        for poly in mesh.polygons:
+            poly.use_smooth = True
     uv = mesh.uv_layers.new(name="Hair UV")
-    for loop in mesh.loops:
-        uv.uv[loop.index].vector = result.uv[loop.vertex_index]
-    for polygon in mesh.polygons:
-        polygon.use_smooth = True
-    mesh.normals_split_custom_set_from_vertices(result.normals.tolist())
+    for loop, coord in zip(uv.uv, texels):
+        loop.vector = coord
     mesh.update()
 
     preview = curve.get("hgm_preview")
@@ -111,6 +164,7 @@ def update_preview(context, curve):
     preview.parent = curve
     preview.matrix_parent_inverse.identity()
     preview.hide_set(False)
+    preview.hide_render = False
     return preview, len(mesh.polygons)
 
 
@@ -177,8 +231,12 @@ class HGM_OT_Draw(Operator):
             return {"RUNNING_MODAL"}
         context.area.header_text_set(None)
         guide = create_guide(context, self.points)
+        guide["hgm_across"] = tuple(self.view.view_rotation @ Vector((1, 0, 0)))
         try:
-            update_preview(context, guide)
+            from .styles import lacquer
+
+            mesh, _ = update_preview(context, guide)
+            mesh.data.materials.append(lacquer(1, context.scene.hgm_settings.palette))
         except ValueError as error:
             self.report({"WARNING"}, str(error))
         return {"FINISHED"}
@@ -199,7 +257,7 @@ class HGM_OT_Preview(Operator):
         except ValueError as error:
             self.report({"ERROR"}, str(error))
             return {"CANCELLED"}
-        self.report({"INFO"}, f"Updated {faces} triangles")
+        self.report({"INFO"}, f"Updated {faces} faces")
         return {"FINISHED"}
 
 
@@ -225,10 +283,119 @@ class HGM_OT_Copy(Operator):
         del final["hgm_guide"]
         context.collection.objects.link(final)
         preview.hide_set(True)
+        preview.hide_render = True
         for obj in context.selected_objects:
             obj.select_set(False)
         final.select_set(True)
         context.view_layer.objects.active = final
+        return {"FINISHED"}
+
+
+def pick_guide(context, origin, direction):
+    hit, _, _, _, obj, _ = context.scene.ray_cast(context.evaluated_depsgraph_get(), origin, direction)
+    if not hit:
+        return None
+    guide = obj.original.get("hgm_guide")
+    if not guide or guide.name not in context.view_layer.objects or not guide.visible_get():
+        return None
+    if guide.get("hgm_preview") != obj.original:
+        return None
+    for selected in context.selected_objects:
+        selected.select_set(False)
+    guide.select_set(True)
+    context.view_layer.objects.active = guide
+    return guide
+
+
+class HGM_OT_Pick(Operator):
+    bl_idname = "hgm.pick"
+    bl_label = "Pick a lock / 房をクリックして選択"
+
+    @classmethod
+    def poll(cls, context):
+        return context.mode == "OBJECT" and context.area and context.area.type == "VIEW_3D"
+
+    def invoke(self, context, event):
+        context.area.header_text_set("Click a lock / 房をクリック · Esc")
+        context.window_manager.modal_handler_add(self)
+        return {"RUNNING_MODAL"}
+
+    def modal(self, context, event):
+        if event.type in {"ESC", "RIGHTMOUSE"} or not context.area or context.area.type != "VIEW_3D":
+            if context.area:
+                context.area.header_text_set(None)
+            return {"CANCELLED"}
+        if event.type != "LEFTMOUSE" or event.value != "PRESS":
+            return {"RUNNING_MODAL"}
+        region = next(r for r in context.area.regions if r.type == "WINDOW")
+        pt = (event.mouse_x - region.x, event.mouse_y - region.y)
+        if not (0 <= pt[0] < region.width and 0 <= pt[1] < region.height):
+            return {"RUNNING_MODAL"}
+        view = context.space_data.region_3d
+        origin = view3d_utils.region_2d_to_origin_3d(region, view, pt)
+        direction = view3d_utils.region_2d_to_vector_3d(region, view, pt)
+        if pick_guide(context, origin, direction) is None:
+            context.area.header_text_set("Select a generated lock / 生成した房を選択 · Esc")
+            return {"RUNNING_MODAL"}
+        context.area.header_text_set(None)
+        context.space_data.overlay.show_overlays = True
+        return {"FINISHED"}
+
+
+class HGM_OT_Bob(Operator):
+    bl_idname = "hgm.bob"
+    bl_label = "Create layered bob / ボブを作成"
+    bl_options = {"UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        return context.mode == "OBJECT"
+
+    def execute(self, context):
+        from .styles import bob
+
+        guides = bob(context, context.scene.hgm_settings.palette)
+        root = guides[0].parent
+        root.location = context.scene.cursor.location.copy()
+        for obj in context.selected_objects:
+            obj.select_set(False)
+        root.select_set(True)
+        context.view_layer.objects.active = root
+        return {"FINISHED"}
+
+
+class HGM_OT_Recolor(Operator):
+    bl_idname = "hgm.recolor"
+    bl_label = "Apply palette / 配色を変更"
+    bl_options = {"UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        return (
+            context.mode == "OBJECT"
+            and context.object is not None
+            and bool(context.object.get("hgm_local", False))
+        )
+
+    def execute(self, context):
+        from .styles import recolor
+
+        count = recolor(context.object, context.scene.hgm_settings.palette)
+        self.report({"INFO"}, f"{count} locks recolored")
+        return {"FINISHED"}
+
+
+class HGM_OT_Look(Operator):
+    bl_idname = "hgm.look"
+    bl_label = "Cel preview / 仕上がりを見る"
+
+    @classmethod
+    def poll(cls, context):
+        return context.area and context.area.type == "VIEW_3D"
+
+    def execute(self, context):
+        context.space_data.shading.type = "RENDERED"
+        context.space_data.overlay.show_overlays = False
         return {"FINISHED"}
 
 
@@ -240,27 +407,45 @@ class HGM_PT_Guides(Panel):
 
     def draw(self, context):
         layout = self.layout
-        settings = context.scene.hgm_settings
+        settings = settings_for(context, context.object)
+        layout.prop(context.scene.hgm_settings, "palette", text="Palette")
+        layout.operator("hgm.bob")
+        layout.operator("hgm.look")
+        layout.operator("hgm.pick", icon="EYEDROPPER")
+        layout.operator("hgm.recolor")
         layout.operator("hgm.reference")
         layout.operator("hgm.draw")
         layout.prop(settings, "shape")
-        for name in ("root", "middle", "tip", "depth", "twist", "samples"):
+        for name in FIELDS[1:]:
             layout.prop(settings, name)
         layout.operator("hgm.preview")
         layout.operator("hgm.editable_copy")
         layout.label(text="Edit curve points, then update in Object Mode.")
 
 
-CLASSES = (HGMSettings, HGM_OT_Reference, HGM_OT_Draw, HGM_OT_Preview, HGM_OT_Copy, HGM_PT_Guides)
+CLASSES = (
+    HGMSettings,
+    HGM_OT_Bob,
+    HGM_OT_Pick,
+    HGM_OT_Look,
+    HGM_OT_Recolor,
+    HGM_OT_Reference,
+    HGM_OT_Draw,
+    HGM_OT_Preview,
+    HGM_OT_Copy,
+    HGM_PT_Guides,
+)
 
 
 def register():
     for cls in CLASSES:
         bpy.utils.register_class(cls)
+    bpy.types.Object.hgm_style = PointerProperty(type=HGMSettings)
     bpy.types.Scene.hgm_settings = PointerProperty(type=HGMSettings)
 
 
 def unregister():
+    del bpy.types.Object.hgm_style
     del bpy.types.Scene.hgm_settings
     for cls in reversed(CLASSES):
         bpy.utils.unregister_class(cls)

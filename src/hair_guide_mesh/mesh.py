@@ -24,6 +24,9 @@ class Guide:
     shape: Literal["clump", "ribbon"] = "clump"
     up: tuple[float, float, float] = (0, 0, 1)
     twist_degrees: float = 0
+    ridge: float = 0.0
+    peak: float = 0.45
+    sweep: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -100,15 +103,31 @@ def build_mesh(guide: Guide) -> HairMesh:
     center, tangent = _centerline(guide.points, samples)
     first, second = _frames(tangent, _unit(up / np.max(np.abs(up))), guide.twist_degrees)
     progress = np.linspace(0, 1, samples)
-    widths = np.interp(progress, [0, 0.45, 1], guide.widths) / 2
+    if not 0.08 <= guide.peak <= 0.92 or not 0 <= guide.ridge <= 1 or not -0.95 <= guide.sweep <= 0.95:
+        raise ValueError("peak 0.08–0.92, ridge 0–1, sweep -0.95–0.95")
+    # A continuous shoulder at peak width, followed by a pointed, sloping taper.
+    root, mid, tip = guide.widths
+    t = np.clip(progress / guide.peak, 0, 1)
+    q = np.clip((progress - guide.peak) / (1 - guide.peak), 0, 1)
+    widths = (root + (mid - root) * (1 - (1 - t) ** 2) + (tip - mid) * (q * q * (1.65 - 0.65 * q))) / 2
     if guide.shape == "clump":
         u = np.linspace(0, 1, sides + 1)
         cosine, sine = np.cos(2 * np.pi * u), np.sin(2 * np.pi * u)
         sine[-1] = 0
-        ring = first[:, None, :] * cosine[None, :, None]
-        depth = second[:, None, :] * sine[None, :, None]
+        # Offset the crest across the section and sharpen it toward the parting.
+        crest = cosine + guide.sweep * sine**2 * 0.56
+        profile = sine * (1 - guide.ridge * 0.62 * np.abs(cosine))
+        ring = first[:, None, :] * crest[None, :, None]
+        depth = second[:, None, :] * profile[None, :, None]
         positions = center[:, None, :] + widths[:, None, None] * (ring + guide.depth_ratio * depth)
-        normals = _unit(ring * guide.depth_ratio + depth)
+        # Include taper, transport and roll in normals. Wrap the seam only around the circumference.
+        skin = positions[:, :-1]
+        across = np.roll(skin, -1, axis=1) - np.roll(skin, 1, axis=1)
+        normal = np.cross(across, np.gradient(skin, axis=0))
+        radial = ring[:, :-1] * guide.depth_ratio + depth[:, :-1]
+        safe = np.sum(normal * radial, axis=-1, keepdims=True) > 1e-14
+        normal = _unit(np.where(safe, normal, radial))
+        normals = np.concatenate([normal, normal[:, :1]], axis=1)
     else:
         u = np.array([0.0, 1.0])
         edge = first[:, None, :] * (2 * u - 1)[None, :, None]

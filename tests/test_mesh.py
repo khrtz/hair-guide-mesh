@@ -30,3 +30,18 @@ def test_bent_ribbon_resampling_and_obj_offsets(tmp_path):
 def test_invalid_curves_are_rejected(points):
     with pytest.raises(ValueError):
         build_mesh(Guide(points))
+
+
+def test_ridge_profile_changes_shape_and_taper_normals():
+    line = [[0, 0, 0], [0, 0, 2]]
+    shape = build_mesh(
+        Guide(line, widths=(0.4, 1, 0.01), samples=11, sides=12, ridge=0.8, sweep=0.4, peak=0.3)
+    )
+    rings = shape.positions[:143].reshape(11, 13, 3)
+    np.testing.assert_allclose(rings[:, 0], rings[:, -1], atol=1e-10)
+    assert np.argmax(rings[:, 0, 0]) == 3
+    assert rings[3, 3, 0] > 0 and shape.normals[9 * 13, 2] > 0
+    np.testing.assert_allclose(np.linalg.norm(shape.normals, axis=1), 1)
+    for kwargs in [{"peak": 1}, {"sweep": -2}, {"ridge": float("nan")}]:
+        with pytest.raises(ValueError):
+            build_mesh(Guide(line, **kwargs))

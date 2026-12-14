@@ -1,38 +1,39 @@
 # Hair Guide Mesh
 
-[日本語](README.md) · [CI](https://github.com/khrtz/hair-guide-mesh/actions/workflows/ci.yml) · [Releases](https://github.com/khrtz/hair-guide-mesh/releases)
+[日本語](README.md) · [Add-on ZIP](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.2.0/hair-guide-mesh-0.2.0-blender.zip) · [Editable .blend](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.2.0/hair-workshop.blend) · [CI](https://github.com/khrtz/hair-guide-mesh/actions/workflows/ci.yml)
 
-![An original stylized head with tapered hair locks built from editable guides, shown from multiple views.](docs/overview.png)
+| Iris | Ember |
+| --- | --- |
+| ![Indigo and mint](docs/overview.png) | ![Copper and gold](docs/ember.png) |
 
-Draw root, middle and tip in the Blender viewport to make an editable hair lock. Adjust width, depth and twist, then rebuild the preview from its guide. Use a rounded clump for visible volume or a ribbon for a thin hair card.
+Build stylized locks and ribbons along editable curves. The supplied layered bob has 72 guides, with separate sections for the nape, crown, fringe and flyaways. The images are EEVEE renders of the editable scene.
 
-## Getting started
+| Three-quarter | Side | Back |
+| --- | --- | --- |
+| ![Three-quarter](docs/turn.png) | ![Side](docs/side.png) | ![Back](docs/back.png) |
 
-In Blender, use **Preferences → Add-ons → Install from Disk** with the [add-on ZIP](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.1.0/hair-guide-mesh-0.1.0-blender.zip), then enable it. Open the [practice .blend](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.1.0/hair-workshop.blend) to start with the prepared scene. Tested with Blender 5.1.
+## First edit
 
-Install the standalone Python CLI
+1. Use **Preferences → Add-ons → Install from Disk** with the ZIP and enable it. Open **hair-workshop.blend**. Built and tested in Blender 5.1.2.
+2. Press `N` → **Hair Guides → Cel preview**. Click **Pick a lock**, then click a visible lock. Use `Tab` and `G` to move a control point. Return to Object Mode and click **Update Selected Guide**.
+3. Each guide stores root, middle and tip width, peak location, ridge, crest bias, depth and twist. Pick a guide, choose **Ember** or **Iris** and press **Apply palette** to change generated materials on the same hairstyle.
+4. **Create layered bob** places hair at the 3D Cursor. Fit the parent **Hair · Transform** to your head manually and check clearance in profile. **Place Root, Middle, Tip** draws a new curve on the view plane through the cursor.
+5. **Make Editable Mesh Copy** creates a standalone mesh. The sides have welded quad rings with per-loop UVs and polygon caps. Updating the source guide will show the original preview again.
 
-```sh
-python -m pip install https://github.com/khrtz/hair-guide-mesh/releases/download/v0.1.0/hair_guide_mesh-0.1.0-py3-none-any.whl
-```
+The sample bust favors frontal and three-quarter views. There is no automatic scalp fitting, collision solver, rig or hair simulation.
 
-1. Open **Hair Guides** in the Viewport Sidebar. Use **Add Front Reference** for a guide image, and `Numpad 1` for the front view.
-2. Click **Place Root, Middle, Tip** and place the three points. They land on the view plane through the 3D Cursor. Edit the depth from another view afterwards.
-3. Select the curve, use `Tab` and `G` to edit a point, return to Object Mode, and click **Update Selected Guide**. Root, middle and tip width are separately adjustable.
-4. Click **Make Editable Mesh Copy** to commit an independent editable mesh while keeping the curve.
+## Python and tests
 
-The same mesh builder can be called from Python or the command line. See [guides.json](examples/guides.json).
+[Small JSON input](examples/guides.json) · [Full preset](src/hair_guide_mesh/styles.py)
 
-```sh
-hair-guide-mesh examples/guides.json hair.obj
-```
-
-## Demo and tests
+The standalone builder resamples polylines by arc length, transports a frame and exports triangulated OBJ with split UV seams. Blender uses the same sections with welded topology.
 
 ```sh
 python -m pip install -e ".[test]"
-python examples/demo.py
+hair-guide-mesh examples/guides.json hair.obj
 python -m pytest
+blender -b --factory-startup --python-exit-code 1 -P examples/blender_example.py -- build
+blender -b --factory-startup build/hair-workshop.blend --python-exit-code 1 -P examples/verify_hair.py
 ```
 
 [MIT License](LICENSE)
