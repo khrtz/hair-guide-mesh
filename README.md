@@ -1,6 +1,6 @@
 # Hair Guide Mesh
 
-[English](README.en.md) · [Blender アドオン ZIP](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.3.0/hair-guide-mesh-0.3.0-blender.zip) · [編集用 .blend](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.3.0/hair-workshop.blend) · [銀髪のポートレート .blend](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.3.0/hair-moon.blend) · [CI](https://github.com/khrtz/hair-guide-mesh/actions/workflows/ci.yml)
+[English](README.en.md) · [Blender アドオン ZIP](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.4.0/hair-guide-mesh-0.4.0-blender.zip) · [編集用 .blend](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.4.0/hair-workshop.blend) · [銀髪のポートレート .blend](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.4.0/hair-moon.blend) · [CI](https://github.com/khrtz/hair-guide-mesh/actions/workflows/ci.yml)
 
 | Iris · 青紫のボブ | Moon · 銀髪のポートレート |
 | --- | --- |
@@ -15,9 +15,15 @@ Blender でカーブを描き、セルルックの毛束を作るアドオンで
 ## 作例の見どころ
 
 - **hair-workshop.blend** は髪型全体を見る正面の構図です。**hair-moon.blend** は同じモデルを銀髪にして、目元と前髪に寄った構図で開きます。どちらも `F12` でレンダリングできます。
-- **顔と目**　アウトライナーの「01 · Head & skin」と左右の「02 · Eye」を開いてください。頬や虹彩の色は頂点カラー `Pigment`、まぶたとまつ毛はカーブです。前髪を動かすと、EEVEEのライトが顔に落とす影も変化します。
+- **顔と目**　Head は頭頂から耳、まぶた、唇、顎下、首までつながった2,101枚の四角面です。頬の色は頂点カラー、瞳は同梱UVテクスチャです。Head → オブジェクトデータプロパティ → シェイプキーで Smile と Blink を動かせます。
 - **顔まわりの毛束**　「Iris · Hair」にある Cheek は頬に沿う太い房、Temple はその奥の房、Wisp は細い遊び毛です。まず Cheek の先端だけを顎側へ下げ、斜めから頬の見える面積と目尻の余白を確認します。
-- **衣装と装飾**　「03 · Observatory uniform」と「04 · Celestial ornaments」を別々に非表示にできます。髪飾りは独立したオブジェクトです。前髪を大きく変えたときは位置を調整してください。
+- **髪と服**　Iris · Hair 直下の A、B、C で内側、外形、遊び毛を分けて表示できます。衣装は襟と肩、石座がつながるメッシュです。
+
+[造形レビューと練習手順](docs/direction.md) で顎の断面比較、辺の選び方、表情テストを解説しています。
+
+| 細分化前の辺 | 形状の確認 | 閉眼 |
+| --- | --- | --- |
+| ![辺の流れ](docs/cage.png) | ![形状](docs/clay.png) | ![閉眼](docs/blink.png) |
 
 | Moon · 月白 | Ember · 茜 |
 | --- | --- |
@@ -50,6 +56,8 @@ python -m pytest
 blender -b --factory-startup --python-exit-code 1 -P examples/blender_example.py -- build
 blender -b --factory-startup build/hair-workshop.blend --python-exit-code 1 -P examples/verify_hair.py
 blender -b --factory-startup build/hair-moon.blend --python-exit-code 1 -P examples/verify_hair.py
+blender -b --factory-startup build/hair-workshop.blend --python-exit-code 1 -P examples/inspect_portrait.py -- build
+blender -b --factory-startup build/hair-workshop.blend --python-exit-code 1 -P examples/measure_chin.py
 ```
 
 [MIT License](LICENSE)

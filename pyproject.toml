@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "hair-guide-mesh"
-version = "0.3.0"
+version = "0.4.0"
 description = "Tapered stylized hair clumps and cards from editable Blender guide curves."
 readme = "README.md"
 requires-python = ">=3.10"

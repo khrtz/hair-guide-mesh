@@ -5,6 +5,7 @@ from pathlib import Path
 
 import bpy
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
 sys.path.insert(0, args[0] if args else str(Path(__file__).resolve().parents[1] / "src"))
@@ -20,6 +21,34 @@ assert initial in {"iris", "moon"}
 assert ctx.scene.objects["Head"].data.color_attributes["Pigment"].domain == "POINT"
 assert len([o for o in ctx.scene.objects if o.name.startswith("Iris · tidal glass")]) == 2
 assert all(not img.filepath or img.packed_file for img in bpy.data.images if img.source == "FILE")
+
+
+def check_intersections(data):
+    vertices = [tuple(v.co) for v in data.vertices]
+    faces = [tuple(f.vertices) for f in data.polygons]
+    tree = BVHTree.FromPolygons(vertices, faces)
+    overlaps = [(a, b) for a, b in tree.overlap(tree) if a < b and set(faces[a]).isdisjoint(faces[b])]
+    assert not overlaps, (data.name, len(overlaps), overlaps[:3])
+
+
+head = ctx.scene.objects["Head"]
+assert all(len(f.vertices) == 4 for f in head.data.polygons)
+check_intersections(head.data)
+check_intersections(ctx.scene.objects["Mantle"].data)
+keys = head.data.shape_keys.key_blocks
+head.modifiers["Contour"].show_viewport = False
+# Check the skin itself, excluding the backface outline shell.
+for smile, blink in ((0, 0), (1, 0), (0, 0.5), (0, 1), (1, 1)):
+    keys["Smile"].value = smile
+    keys["Blink"].value = blink
+    ctx.view_layer.update()
+    evaluated = head.evaluated_get(ctx.evaluated_depsgraph_get())
+    check_intersections(evaluated.data)
+keys["Smile"].value = 0.28
+keys["Blink"].value = 0
+head.modifiers["Contour"].show_viewport = True
+ctx.view_layer.update()
+print("Cage and five subdivided expressions checked")
 for guide in curves:
     cfg = guide.hgm_style
     preview = guide["hgm_preview"]

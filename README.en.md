@@ -1,6 +1,6 @@
 # Hair Guide Mesh
 
-[日本語](README.md) · [Add-on ZIP](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.3.0/hair-guide-mesh-0.3.0-blender.zip) · [Editable .blend](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.3.0/hair-workshop.blend) · [Moon portrait .blend](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.3.0/hair-moon.blend) · [CI](https://github.com/khrtz/hair-guide-mesh/actions/workflows/ci.yml)
+[日本語](README.md) · [Add-on ZIP](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.4.0/hair-guide-mesh-0.4.0-blender.zip) · [Editable .blend](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.4.0/hair-workshop.blend) · [Moon portrait .blend](https://github.com/khrtz/hair-guide-mesh/releases/download/v0.4.0/hair-moon.blend) · [CI](https://github.com/khrtz/hair-guide-mesh/actions/workflows/ci.yml)
 
 | Iris · layered bob | Moon · silver portrait |
 | --- | --- |
@@ -16,9 +16,15 @@ Build stylized locks and ribbons along editable curves. The supplied layered bob
 
 Open **hair-workshop.blend** for the front view, or **hair-moon.blend** for a close portrait of the same model in silver. Press `F12` to render either scene in EEVEE.
 
-- Expand **01 · Head & skin** and **02 · Eye** in the Outliner. Skin and irises use the `Pigment` vertex color attribute. Eyelids and lashes are curves. Moving the fringe changes its shadow on the face.
+- **Head** is a single connected cage of 2,101 quads. The eyelids, ears, mouth and neck are continuous with the skin. The eyes use packed UV textures. Under Object Data Properties, try the **Smile** and **Blink** shape keys.
 - Under **Iris · Hair**, try lowering a **Cheek** tip toward the jaw. Check the exposed cheek and clearance at the outer corner of the eye in three-quarter view. **Temple** and **Wisp** form the inner layer and fine strands.
-- The uniform and ornaments are separate collections. Reposition the barrette manually after large changes to the fringe.
+- Toggle **A · Foundation**, **B · Silhouette** and **C · Accents** under **Iris · Hair** to inspect each layer. The collar, shoulders and setting for the stone share one continuous mesh.
+
+[Art direction and modeling exercises (Japanese)](docs/direction.md)
+
+| Control cage | Clay | Blink |
+| --- | --- | --- |
+| ![Topology](docs/cage.png) | ![Clay](docs/clay.png) | ![Blink](docs/blink.png) |
 
 | Moon | Ember |
 | --- | --- |
@@ -47,6 +53,8 @@ python -m pytest
 blender -b --factory-startup --python-exit-code 1 -P examples/blender_example.py -- build
 blender -b --factory-startup build/hair-workshop.blend --python-exit-code 1 -P examples/verify_hair.py
 blender -b --factory-startup build/hair-moon.blend --python-exit-code 1 -P examples/verify_hair.py
+blender -b --factory-startup build/hair-workshop.blend --python-exit-code 1 -P examples/inspect_portrait.py -- build
+blender -b --factory-startup build/hair-workshop.blend --python-exit-code 1 -P examples/measure_chin.py
 ```
 
 [MIT License](LICENSE)
