@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "hair-guide-mesh"
+version = "0.1.0"
+description = "Tapered stylized hair clumps and cards from editable Blender guide curves."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "khrtz" }]
+keywords = ["blender","geometry","hair","procedural-generation","python"]
+dependencies = ["numpy>=1.26"]
+
+[project.scripts]
+hair-guide-mesh = "hair_guide_mesh.cli:main"
+
+[project.optional-dependencies]
+test = ["pytest>=8,<10", "ruff>=0.11,<1"]
+
+[project.urls]
+Repository = "https://github.com/khrtz/hair-guide-mesh"
+Issues = "https://github.com/khrtz/hair-guide-mesh/issues"
+Releases = "https://github.com/khrtz/hair-guide-mesh/releases"
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/examples", "/tests", "/docs", "/README.md", "/README.en.md", "/LICENSE"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
